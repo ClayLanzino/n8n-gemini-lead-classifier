@@ -16,8 +16,6 @@ Flujo de automatización diseñado para procesar solicitudes de clientes en leng
 
 ## Ejemplo de Salida Estructurada
 
-![Salida JSON estructurada](salida-json-vip.png)
-
 ```json
 {
   "cliente": "Marta Gómez",
@@ -33,8 +31,7 @@ Flujo de automatización diseñado para procesar solicitudes de clientes en leng
 ```
 
 ## Cómo probarlo
-1. Descarga el archivo `.json` incluido en este repositorio.
+1. Descarga el archivo `1. clasificador-leads-reformas-n8n-gemini.json` incluido en este repositorio.
 2. Impórtalo en cualquier instancia de **n8n** (`Import from File` o pegando el contenido en el lienzo).
 3. Configura una credencial tipo **Query Auth** (`Name: key`) con tu API Key de Google AI Studio en el nodo **3. Análisis con Gemini**.
 4. Haz clic en **Execute** para probar el enrutamiento con un solo clic.
-
