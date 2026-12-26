@@ -1,0 +1,248 @@
+{
+  "name": "Demo Grupo LYN - Prueba 1 Clic (Sin Webhook)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e52d47ed-15be-465c-af6c-ef41021b7aae",
+      "name": "1. Iniciar Prueba",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -512,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "campo-1",
+              "name": "nombre",
+              "value": "Marta Gómez",
+              "type": "string"
+            },
+            {
+              "id": "campo-2",
+              "name": "telefono",
+              "value": "+34 600 123 456",
+              "type": "string"
+            },
+            {
+              "id": "campo-3",
+              "name": "mensaje",
+              "value": "Hola! Acabamos de comprar un piso en Madrid de unos 95 metros cuadrados y queremos tirarlo entero para hacerlo moderno, cocina abierta y dos baños. Tenemos unos 45.000 euros de presupuesto y nos gustaría empezar en dos meses.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "59c8bb26-42de-4091-b4cb-eb32df0cbcfa",
+      "name": "2. Simular Mensaje Cliente",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -288,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"Eres un asistente técnico de arquitectura y reformas integrales. Analiza el siguiente mensaje de un cliente y extrae la información en formato JSON estricto con estas claves: tipo_reforma (Integral, Cocina, Baño, Interiorismo, Otro), metros_cuadrados (número estimado o null), presupuesto_estimado_eur (número o 0), urgencia (Alta, Media, Baja), resumen_tecnico (máximo 15 palabras). Mensaje del cliente: {{ $json.mensaje }}\"\n    }]\n  }],\n  \"generationConfig\": {\n    \"responseMimeType\": \"application/json\"\n  }\n}",
+        "options": {}
+      },
+      "id": "0833e111-7181-4045-a772-5404329bb468",
+      "name": "3. Análisis con Gemini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -48,
+        16
+      ],
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "ALS2KbMGQVT2zb5R",
+          "name": "Query Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json.candidates[0].content.parts[0].text;\nconst cleanJson = JSON.parse(rawText);\nconst clienteData = $('2. Simular Mensaje Cliente').first().json;\n\nreturn [{\n  json: {\n    cliente: clienteData.nombre,\n    telefono: clienteData.telefono,\n    ...cleanJson,\n    fecha_procesamiento: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "d71f8d64-fe8c-4e27-90f8-568465198a6f",
+      "name": "4. Parsear y Normalizar JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{ $json.presupuesto_estimado_eur }}",
+              "rightValue": 25000,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "87ec1646-84b9-4cc9-9179-e9b391344965",
+      "name": "5. ¿Presupuesto >= 25k€?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        432,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "vip-1",
+              "name": "estado_crm",
+              "value": "VIP_INTEGRAL - Asignar a Arquitecto Senior",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "c29141dc-7eb0-4d35-b118-8d0a01489c43",
+      "name": "6A. Ruta Lead VIP",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        688,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "std-1",
+              "name": "estado_crm",
+              "value": "ESTANDAR - Cola de atención comercial",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "4454a712-4679-4c83-8693-dc4f9947e071",
+      "name": "6B. Ruta Lead Estándar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        688,
+        128
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "1. Iniciar Prueba": {
+      "main": [
+        [
+          {
+            "node": "2. Simular Mensaje Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Simular Mensaje Cliente": {
+      "main": [
+        [
+          {
+            "node": "3. Análisis con Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Análisis con Gemini": {
+      "main": [
+        [
+          {
+            "node": "4. Parsear y Normalizar JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Parsear y Normalizar JSON": {
+      "main": [
+        [
+          {
+            "node": "5. ¿Presupuesto >= 25k€?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. ¿Presupuesto >= 25k€?": {
+      "main": [
+        [
+          {
+            "node": "6A. Ruta Lead VIP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "6B. Ruta Lead Estándar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c6311f96-c78b-4d26-b961-d2f6761436a8",
+  "meta": {
+    "instanceId": "ce26fe8f64bc284f7625da7318da63512d7c6d307eee31644617801915bb2756"
+  },
+  "nodeGroups": [],
+  "id": "CmnYXkmfxMo2bOaQ",
+  "tags": []
+}
