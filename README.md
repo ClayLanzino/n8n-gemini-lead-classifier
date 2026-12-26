@@ -1,6 +1,6 @@
 # Clasificador y Enrutador Inteligente de Leads (n8n + Gemini API)
 
-<img src="https://komarev.com" alt="Visitas al repositorio" />
+<img src="https://komarev.com/ghpvc/?username=ClayLanzino-n8n-gemini-lead-classifier"alt="Visitas al repositorio" />
 
 
 
