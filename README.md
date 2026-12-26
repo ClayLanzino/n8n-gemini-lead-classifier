@@ -1,4 +1,6 @@
 # Clasificador y Enrutador Inteligente de Leads (n8n + Gemini API)
+![Visitas al repositorio](https://komarev.com)
+
 
 Flujo de automatización diseñado para procesar solicitudes de clientes en lenguaje natural (formularios web o mensajes de WhatsApp), extraer entidades clave mediante **Google Gemini (`gemini-3.5-flash-lite`)** en formato JSON estricto y enrutar comercialmente cada oportunidad según reglas de negocio.
 
