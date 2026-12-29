@@ -1,4 +1,5 @@
 # Clasificador y Enrutador Inteligente de Leads (n8n + Gemini API)
+![Repo Views](https://komarev.com/ghpvc/?username=ClayLanzino-jde-modern&color=052FAD&style=for-the-badge&label=REPO+VIEWS)
 
 <img src="https://img.shields.io/badge/n8n-workflow-EA4B71?logo=n8n&logoColor=white" alt="n8n workflow" />
 <img src="https://img.shields.io/badge/Google_Gemini-API-4285F4?logo=google&logoColor=white" alt="Google Gemini API" />
