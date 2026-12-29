@@ -18,13 +18,18 @@ Flujo de automatización diseñado para procesar solicitudes de clientes en leng
    * **Prueba manual:** `1. Iniciar Prueba` (Manual Trigger) → `2. Simular Mensaje Cliente` (Set con datos de ejemplo).
    * **Producción — Webhook:** `1B. Webhook Lead` (`POST /webhook/lead-reforma`) → `2B. Datos desde Webhook` (Set que normaliza el `body` recibido).
    Ambas ramas convergen en el nodo de análisis, por lo que el resto del flujo es idéntico.
-2. **Extracción Estructurada con IA (HTTP Request -> Gemini API):** Prompt con `responseMimeType: "application/json"` para garantizar salidas deterministas sin texto adicional.
-3. **Normalización (JavaScript Code Node):** Parseo del payload de Gemini, enriquecimiento con metadatos del cliente y marca de tiempo ISO.
-4. **Regla de Negocio (IF Node):** Evaluación automática de viabilidad comercial (`presupuesto_estimado_eur >= 25000`).
-5. **Enrutamiento CRM:**
-   * **Ruta VIP (`VIP_INTEGRAL`):** Proyectos de reforma integral de alto valor asignados a atención prioritaria.
-   * **Ruta Estándar (`ESTANDAR`):** Reformas parciales enviadas a cola comercial general.
-6. **Persistencia en CRM (Google Sheets - Append):** Ambas rutas convergen en `7. Registrar Lead en CRM`, que añade una fila a la hoja `Leads` con todos los campos normalizados más el `estado_crm` asignado.
+2. **Construcción de la petición (Code Node):** El prompt y el body se arman como objeto JS y se serializan con `JSON.stringify`, de modo que el mensaje del cliente puede contener comillas, saltos de línea o emojis sin romper el JSON enviado a la API.
+3. **Extracción Estructurada con IA (HTTP Request -> Gemini API):** Prompt con `responseMimeType: "application/json"` para garantizar salidas deterministas sin texto adicional. Con **3 reintentos** y salida de error (`continueErrorOutput`) para no perder el lead si la API falla.
+4. **Normalización defensiva (JavaScript Code Node):** Parsea el payload de Gemini, valida `finishReason`, elimina bloques markdown, normaliza acentos, fuerza tipos numéricos (`"45.000 €"` → `45000`, `null` → `0`) y enriquece con metadatos del cliente y marca de tiempo ISO.
+5. **Reglas de Negocio (IF Nodes):** Evaluación automática en cascada:
+   * `6. ¿Presupuesto >= 25k€?` → `presupuesto_estimado_eur >= 25000`
+   * `7. ¿Presupuesto informado?` → `presupuesto_estimado_eur > 0`
+6. **Enrutamiento CRM (4 ramas):**
+   * **8A · Ruta VIP (`VIP_INTEGRAL`):** Proyectos de alto valor asignados a atención prioritaria (visita técnica en menos de 24h).
+   * **8B · Ruta Estándar (`ESTANDAR`):** Reformas parciales enviadas a cola comercial general (propuesta en 48h).
+   * **8C · Ruta Calificación Humana (`CALIFICACION_HUMANA`):** Leads sin presupuesto declarado; los llama un comercial antes de asignarlos.
+   * **9 · Ruta Error (`ERROR`):** Fallo de la API o respuesta no parseable. El lead se registra igualmente para revisión manual, con el motivo en `resumen_tecnico`.
+7. **Persistencia en CRM (Google Sheets - Append):** Las 4 ramas convergen en `10. Registrar Lead en CRM`, que añade una fila a la hoja `Leads` con todos los campos normalizados, el `estado_crm` y la `accion_siguiente`.
 
 ## Ejemplo de Salida Estructurada
 
@@ -38,18 +43,21 @@ Flujo de automatización diseñado para procesar solicitudes de clientes en leng
   "urgencia": "Alta",
   "resumen_tecnico": "Reforma integral piso 95m2, cocina abierta y dos baños.",
   "fecha_procesamiento": "2026-12-26T02:06:00.000Z",
-  "estado_crm": "VIP_INTEGRAL - Asignar a Arquitecto Senior"
+  "estado_crm": "VIP_INTEGRAL - Asignar a Arquitecto Senior",
+  "accion_siguiente": "Llamar en menos de 24h y agendar visita técnica"
 }
 ```
 
 ## Cómo probarlo
 
 ### Prueba manual (1 clic)
-1. Descarga el archivo `1. clasificador-leads-reformas-n8n-gemini.json` incluido en este repositorio.
+1. Descarga el archivo `workflows/lead-classifier-manual.json` incluido en este repositorio.
 2. Impórtalo en cualquier instancia de **n8n** (`Import from File` o pegando el contenido en el lienzo).
-3. Configura una credencial tipo **Query Auth** (`Name: key`) con tu API Key de Google AI Studio en el nodo **3. Análisis con Gemini**.
-4. Configura en el nodo **7. Registrar Lead en CRM** tu credencial de **Google Sheets** y sustituye `TU_SPREADSHEET_ID` por el ID de tu hoja (pestaña `Leads`) con estas columnas en la fila 1: `cliente`, `telefono`, `tipo_reforma`, `metros_cuadrados`, `presupuesto_estimado_eur`, `urgencia`, `resumen_tecnico`, `fecha_procesamiento`, `estado_crm`.
+3. Configura una credencial tipo **Query Auth** (`Name: key`) con tu API Key de Google AI Studio en el nodo **4. Análisis con Gemini**.
+4. Configura en el nodo **10. Registrar Lead en CRM** tu credencial de **Google Sheets** y sustituye `TU_SPREADSHEET_ID` por el ID de tu hoja (pestaña `Leads`) con estas columnas en la fila 1: `cliente`, `telefono`, `tipo_reforma`, `metros_cuadrados`, `presupuesto_estimado_eur`, `urgencia`, `resumen_tecnico`, `fecha_procesamiento`, `estado_crm`, `accion_siguiente`.
 5. Haz clic en **Execute** para probar el enrutamiento con un solo clic.
+
+Los 5 casos de prueba (VIP, Estándar, Calificación humana, ruta de error y webhook) están detallados en [`docs/plan-de-pruebas.md`](docs/plan-de-pruebas.md).
 
 ### Prueba con Webhook (entrada real)
 1. Activa el workflow (**Active**): el webhook queda publicado en `POST https://<tu-instancia>/webhook/lead-reforma`.
@@ -65,6 +73,18 @@ curl -X POST https://<tu-instancia>/webhook/lead-reforma \
   }'
 ```
 
-3. La respuesta HTTP devuelve la salida del último nodo ejecutado (la fila registrada en CRM, con su `estado_crm` = `VIP_INTEGRAL` o `ESTANDAR`), porque el webhook está configurado con `responseMode: lastNode`.
+3. La respuesta HTTP devuelve la salida del último nodo ejecutado (la fila registrada en CRM, con su `estado_crm` = `VIP_INTEGRAL`, `ESTANDAR`, `CALIFICACION_HUMANA` o `ERROR`), porque el webhook está configurado con `responseMode: lastNode`.
 
 > Sin activar el workflow también puedes lanzar el webhook en modo test usando la URL que muestra el nodo **1B. Webhook Lead** (`/webhook-test/lead-reforma`).
+
+## Estructura del repositorio
+
+```
+.
+├── workflows/
+│   └── lead-classifier-manual.json   # workflow de n8n (importable)
+├── docs/
+│   └── plan-de-pruebas.md            # 5 casos de prueba y registro de evidencias
+├── flujo-ejecucion-verde.png          # captura de una ejecución en verde
+└── README.md
+```
