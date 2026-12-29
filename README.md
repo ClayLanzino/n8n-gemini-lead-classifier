@@ -6,9 +6,11 @@
 
 
 
-Flujo de automatización diseñado para procesar solicitudes de clientes en lenguaje natural (formularios web o mensajes de WhatsApp), extraer entidades clave mediante **Google Gemini (`gemini-2.5-flash-lite`)** en formato JSON estricto y enrutar comercialmente cada oportunidad según reglas de negocio.
+Flujo de automatización diseñado para procesar solicitudes de clientes en lenguaje natural (formularios web o mensajes de WhatsApp), extraer entidades clave mediante **Google Gemini (`gemini-3.5-flash-lite`)** en formato JSON estricto y enrutar comercialmente cada oportunidad según reglas de negocio.
 
-> El identificador del modelo es un parámetro de configuración: puedes cambiarlo por `gemini-flash-lite-latest` (alias que apunta siempre a la última versión Flash-Lite) o `gemini-2.5-flash` sin tocar el resto del flujo.
+> El identificador del modelo es un parámetro de configuración: está en la URL del nodo `4. Análisis con Gemini` (`.../models/<modelo>:generateContent`) y puedes cambiarlo sin tocar el resto del flujo.
+>
+> ⚠️ **No vuelvas a `gemini-2.5-flash-lite`.** Google limita los modelos 2.5 a las cuentas que ya los usaban: con una API key nueva la petición devuelve `404 - This model models/gemini-2.5-flash-lite is no longer available to new users`. El sustituto oficial es `gemini-3.5-flash-lite`. Ese modelo ignora los valores personalizados de `temperature`/`topK`/`topP`, por eso el body ya no los envía.
 
 ## Arquitectura del Flujo
 
@@ -56,6 +58,25 @@ Flujo de automatización diseñado para procesar solicitudes de clientes en leng
 3. Configura una credencial tipo **Query Auth** (`Name: key`) con tu API Key de Google AI Studio en el nodo **4. Análisis con Gemini**.
 4. Configura en el nodo **10. Registrar Lead en CRM** tu credencial de **Google Sheets** y sustituye `TU_SPREADSHEET_ID` por el ID de tu hoja (pestaña `Leads`) con estas columnas en la fila 1: `cliente`, `telefono`, `tipo_reforma`, `metros_cuadrados`, `presupuesto_estimado_eur`, `urgencia`, `resumen_tecnico`, `fecha_procesamiento`, `estado_crm`, `accion_siguiente`.
 5. Haz clic en **Execute** para probar el enrutamiento con un solo clic.
+
+#### Preparar la hoja `Leads` (paso 4)
+
+1. Crea una hoja de cálculo nueva en Google Sheets y renombra la primera pestaña a **`Leads`** (el nodo 10 apunta a ese nombre; si la pestaña se llama distinto, `Could not find sheet`).
+2. Selecciona la celda **A1** y pega esta línea (está separada por tabuladores, así que rellena las 10 columnas de una sola vez):
+
+```text
+cliente	telefono	tipo_reforma	metros_cuadrados	presupuesto_estimado_eur	urgencia	resumen_tecnico	fecha_procesamiento	estado_crm	accion_siguiente
+```
+
+3. Copia el **ID de la hoja** de su URL —el tramo entre `/d/` y `/edit`— y pégalo en el campo *Document ID* del nodo 10 en lugar de `TU_SPREADSHEET_ID`:
+
+```text
+https://docs.google.com/spreadsheets/d/1AbC...XYZ/edit   →   1AbC...XYZ
+```
+
+> El nodo usa *Mapping Mode = Define Below*: los nombres de la fila 1 deben coincidir **exactamente** (minúsculas y sin acentos) con los del mapeo. Si falta una columna, el nodo falla con `Column ... not found`.
+>
+> El nodo escribe con **Options → Cell Format → `Let n8n format`** (`cellFormat: RAW`, ya viene así en el JSON). Sin eso, Google Sheets interpreta el teléfono `+34 600 123 456` como si fuera una fórmula y la celda muestra `#ERROR!`.
 
 Los 5 casos de prueba (VIP, Estándar, Calificación humana, ruta de error y webhook) están detallados en [`docs/plan-de-pruebas.md`](docs/plan-de-pruebas.md).
 
