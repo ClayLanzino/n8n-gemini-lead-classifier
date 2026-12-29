@@ -1,6 +1,58 @@
 {
-  "name": "Demo Grupo LYN - Prueba 1 Clic (Sin Webhook)",
+  "name": "Demo Grupo LYN - Clasificador de Leads (Manual + Webhook)",
   "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-reforma",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "b3e1c8a4-5c9d-4f0e-9a77-1f2d3e4a5b6c",
+      "name": "1B. Webhook Lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -512,
+        224
+      ],
+      "webhookId": "9f4c1d2e-7a83-4b6c-9e51-0d2c3b4a5f60"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wh-1",
+              "name": "nombre",
+              "value": "={{ $json.body.nombre }}",
+              "type": "string"
+            },
+            {
+              "id": "wh-2",
+              "name": "telefono",
+              "value": "={{ $json.body.telefono }}",
+              "type": "string"
+            },
+            {
+              "id": "wh-3",
+              "name": "mensaje",
+              "value": "={{ $json.body.mensaje }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c7a2f5d1-8b64-4e39-a1c0-2d5e6f7a8b9c",
+      "name": "2B. Datos desde Webhook",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -288,
+        224
+      ]
+    },
     {
       "parameters": {},
       "id": "e52d47ed-15be-465c-af6c-ef41021b7aae",
@@ -50,7 +102,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpQueryAuth",
         "sendBody": true,
@@ -75,7 +127,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const rawText = $input.first().json.candidates[0].content.parts[0].text;\nconst cleanJson = JSON.parse(rawText);\nconst clienteData = $('2. Simular Mensaje Cliente').first().json;\n\nreturn [{\n  json: {\n    cliente: clienteData.nombre,\n    telefono: clienteData.telefono,\n    ...cleanJson,\n    fecha_procesamiento: new Date().toISOString()\n  }\n}];"
+        "jsCode": "const rawText = $input.first().json.candidates[0].content.parts[0].text;\nconst cleanJson = JSON.parse(rawText);\n\n// La entrada puede llegar del simulador manual (nodo 2) o del Webhook (nodo 2B).\nconst leerCliente = (name) => {\n  try {\n    return $(name).first().json;\n  } catch (e) {\n    return null;\n  }\n};\n\nconst clienteData =\n  leerCliente('2. Simular Mensaje Cliente') ||\n  leerCliente('2B. Datos desde Webhook') ||\n  {};\n\nreturn [{\n  json: {\n    cliente: clienteData.nombre ?? null,\n    telefono: clienteData.telefono ?? null,\n    ...cleanJson,\n    fecha_procesamiento: new Date().toISOString()\n  }\n}];"
       },
       "id": "d71f8d64-fe8c-4e27-90f8-568465198a6f",
       "name": "4. Parsear y Normalizar JSON",
@@ -166,10 +218,157 @@
         688,
         128
       ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "TU_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "cliente": "={{ $json.cliente }}",
+            "telefono": "={{ $json.telefono }}",
+            "tipo_reforma": "={{ $json.tipo_reforma }}",
+            "metros_cuadrados": "={{ $json.metros_cuadrados }}",
+            "presupuesto_estimado_eur": "={{ $json.presupuesto_estimado_eur }}",
+            "urgencia": "={{ $json.urgencia }}",
+            "resumen_tecnico": "={{ $json.resumen_tecnico }}",
+            "fecha_procesamiento": "={{ $json.fecha_procesamiento }}",
+            "estado_crm": "={{ $json.estado_crm }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "cliente",
+              "displayName": "cliente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "telefono",
+              "displayName": "telefono",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tipo_reforma",
+              "displayName": "tipo_reforma",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "metros_cuadrados",
+              "displayName": "metros_cuadrados",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "presupuesto_estimado_eur",
+              "displayName": "presupuesto_estimado_eur",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgencia",
+              "displayName": "urgencia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "resumen_tecnico",
+              "displayName": "resumen_tecnico",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha_procesamiento",
+              "displayName": "fecha_procesamiento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "estado_crm",
+              "displayName": "estado_crm",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "d9b4e6a2-3f71-4c58-8a2d-6e1f7b9c0d3e",
+      "name": "7. Registrar Lead en CRM",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        944,
+        16
+      ]
     }
   ],
   "pinData": {},
   "connections": {
+    "1B. Webhook Lead": {
+      "main": [
+        [
+          {
+            "node": "2B. Datos desde Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2B. Datos desde Webhook": {
+      "main": [
+        [
+          {
+            "node": "3. Análisis con Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "1. Iniciar Prueba": {
       "main": [
         [
@@ -226,6 +425,28 @@
         [
           {
             "node": "6B. Ruta Lead Estándar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6A. Ruta Lead VIP": {
+      "main": [
+        [
+          {
+            "node": "7. Registrar Lead en CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6B. Ruta Lead Estándar": {
+      "main": [
+        [
+          {
+            "node": "7. Registrar Lead en CRM",
             "type": "main",
             "index": 0
           }
